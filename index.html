@@ -13,12 +13,16 @@
 <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🐿️</text></svg>">
 <style>
 * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+html {
+    height: -webkit-fill-available;
+}
 body {
     background: #0a0a0f;
     display: flex;
     justify-content: center;
     align-items: center;
     min-height: 100dvh;
+    min-height: -webkit-fill-available;
     width: 100vw;
     overflow: hidden;
     font-family: 'Courier New', monospace;
@@ -28,10 +32,16 @@ body {
 #gameWrapper {
     position: relative;
     display: flex;
+    flex-direction: column;
     justify-content: center;
     align-items: center;
     width: 100vw;
     height: 100dvh;
+    height: -webkit-fill-available;
+    padding-top: env(safe-area-inset-top);
+    padding-bottom: env(safe-area-inset-bottom);
+    padding-left: env(safe-area-inset-left);
+    padding-right: env(safe-area-inset-right);
 }
 #gameContainer {
     position: relative;
@@ -85,11 +95,12 @@ canvas {
 /* === TOUCH CONTROLS === */
 #touchControls {
     display: none;
-    position: absolute;
-    bottom: 0; left: 0; right: 0;
+    position: relative;
     height: 180px;
+    width: 100%;
     z-index: 15;
     pointer-events: none;
+    flex-shrink: 0;
 }
 #joystickZone {
     position: absolute;
@@ -182,15 +193,6 @@ canvas {
             <span class="level">WAVE: <span id="levelVal">1</span></span>
             <span class="lives">♥ <span id="livesVal">3</span></span>
         </div>
-        <div id="touchControls">
-            <div id="joystickZone">
-                <div id="joystickBase">
-                    <div id="joystickKnob"></div>
-                </div>
-            </div>
-            <div id="fireBtn">🔥</div>
-            <div id="pauseBtn">⏸</div>
-        </div>
         <div id="overlay">
             <div class="emoji-display">🐿️ 🐸 🚀</div>
             <h1>EMOJI GALAGA</h1>
@@ -200,6 +202,15 @@ canvas {
             <p>P or ⏸ to pause</p>
             <p class="start-prompt" id="startPrompt">PRESS SPACE TO START</p><p class="start-prompt" id="mobileStartPrompt" style="display:none;">TAP TO START</p>
         </div>
+    </div>
+    <div id="touchControls">
+        <div id="joystickZone">
+            <div id="joystickBase">
+                <div id="joystickKnob"></div>
+            </div>
+        </div>
+        <div id="fireBtn">🔥</div>
+        <div id="pauseBtn">⏸</div>
     </div>
 </div>
 <script>
@@ -232,19 +243,24 @@ canvas {
 
     // === RESPONSIVE SCALING ===
     function resizeCanvas() {
-        const wrapper = document.getElementById('gameWrapper');
-        const availW = wrapper.clientWidth;
-        const availH = wrapper.clientHeight;
-        const hasTouch = window.innerWidth < 768;
+        const vv = window.visualViewport;
+        const vvW = vv ? vv.width : window.innerWidth;
+        const vvH = vv ? vv.height : window.innerHeight;
+        const hasTouch = vvW < 768;
         const controlsH = hasTouch ? 180 : 0;
-        const availH2 = availH - controlsH;
+        const availW = vvW;
+        const availH = vvH - controlsH;
         const scaleX = availW / W;
-        const scaleY = availH2 / H;
-        const scale = Math.min(scaleX, scaleY, 1.5);
+        const scaleY = availH / H;
+        const scale = Math.min(scaleX, scaleY);
         canvas.style.width = Math.floor(W * scale) + 'px';
         canvas.style.height = Math.floor(H * scale) + 'px';
     }
     window.addEventListener('resize', resizeCanvas);
+    if (window.visualViewport) {
+        window.visualViewport.addEventListener('resize', resizeCanvas);
+    }
+    window.addEventListener('orientationchange', () => setTimeout(resizeCanvas, 200));
     resizeCanvas();
 
     // === AUDIO ENGINE ===
