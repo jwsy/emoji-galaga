@@ -322,6 +322,11 @@ canvas {
     let wave = 1;
     let waveIntroTimer = 0;
 
+    // === TOGGLES ===
+    let invincibilityEnabled = false;
+    let oneFingerMode = false;
+    let oneFingerTarget = { x: W / 2, y: H - 60 };
+
     // === INPUT (KEYBOARD) ===
     const keys = {};
     window.addEventListener('keydown', e => {
@@ -339,6 +344,45 @@ canvas {
         }
     });
     window.addEventListener('keyup', e => { keys[e.code] = false; });
+
+    // === HELPERS ===
+    function clientToCanvas(clientX, clientY) {
+        const rect = canvas.getBoundingClientRect();
+        return {
+            x: (clientX - rect.left) * (W / rect.width),
+            y: (clientY - rect.top) * (H / rect.height)
+        };
+    }
+
+    function updateTouchControlsVisibility() {
+        document.getElementById('touchControls').style.display = oneFingerMode ? 'none' : '';
+    }
+
+    function drawPauseToggle(label, enabled, cy) {
+        const bw = 240, bh = 30, cx = W / 2;
+        ctx.globalAlpha = 0.2;
+        ctx.fillStyle = enabled ? '#0f0' : '#333';
+        ctx.fillRect(cx - bw / 2, cy - bh / 2, bw, bh);
+        ctx.globalAlpha = 1;
+        ctx.strokeStyle = enabled ? '#0f0' : '#555';
+        ctx.shadowColor = enabled ? '#0f0' : 'transparent';
+        ctx.shadowBlur = enabled ? 6 : 0;
+        ctx.lineWidth = 1;
+        ctx.strokeRect(cx - bw / 2, cy - bh / 2, bw, bh);
+        ctx.shadowBlur = 0;
+        ctx.font = '13px Courier New, monospace';
+        ctx.textBaseline = 'middle';
+        ctx.textAlign = 'left';
+        ctx.fillStyle = '#aaa';
+        ctx.fillText(label, cx - bw / 2 + 12, cy);
+        ctx.textAlign = 'right';
+        ctx.fillStyle = enabled ? '#0f0' : '#666';
+        ctx.shadowColor = enabled ? '#0f0' : 'transparent';
+        ctx.shadowBlur = enabled ? 6 : 0;
+        ctx.fillText(enabled ? 'ON' : 'OFF', cx + bw / 2 - 12, cy);
+        ctx.shadowBlur = 0;
+        ctx.textAlign = 'center';
+    }
 
     // === TOUCH CONTROLS ===
     const joystickZone = document.getElementById('joystickZone');
@@ -694,6 +738,30 @@ canvas {
 
     // === PLAYER ===
     function updatePlayer() {
+        if (oneFingerMode) {
+            const dx = oneFingerTarget.x - player.x;
+            const dy = oneFingerTarget.y - player.y;
+            const dist = Math.sqrt(dx * dx + dy * dy);
+            if (dist > 3) {
+                const spd = Math.min(player.speed * 2, dist);
+                player.x += (dx / dist) * spd;
+                player.y += (dy / dist) * spd;
+                const targetTilt = (dx / dist) * 0.4;
+                player.tilt += (targetTilt - player.tilt) * 0.15;
+            } else {
+                player.tilt *= 0.85;
+            }
+            player.x = Math.max(20, Math.min(W - 20, player.x));
+            player.y = Math.max(80, Math.min(H - 30, player.y));
+            if (player.shootCooldown > 0) player.shootCooldown--;
+            if (player.shootCooldown <= 0) {
+                playerShoot();
+                player.shootCooldown = player.shootRate;
+            }
+            if (player.invincible > 0) player.invincible--;
+            return;
+        }
+
         let moveX = 0, moveY = 0;
         if (keys['ArrowLeft']) moveX -= 1;
         if (keys['ArrowRight']) moveX += 1;
@@ -723,11 +791,16 @@ canvas {
     function drawPlayer() {
         const px = player.x;
         const py = player.y;
-        if (player.invincible > 0 && Math.floor(player.invincible / 4) % 2 === 0) return;
+        if (player.invincible > 0 && Math.floor(player.invincible / 4) % 2 === 0 && !invincibilityEnabled) return;
         ctx.save();
         ctx.translate(px, py);
         ctx.rotate(player.tilt);
-        ctx.shadowColor = '#0ff'; ctx.shadowBlur = 20;
+        if (invincibilityEnabled) {
+            ctx.shadowColor = '#ff0';
+            ctx.shadowBlur = 18 + Math.sin(Date.now() * 0.006) * 8;
+        } else {
+            ctx.shadowColor = '#0ff'; ctx.shadowBlur = 20;
+        }
         ctx.font = '32px serif';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
@@ -821,7 +894,7 @@ canvas {
                 }
             }
         }
-        if (player.invincible <= 0) {
+        if (player.invincible <= 0 && !invincibilityEnabled) {
             for (let i = enemyBullets.length-1; i >= 0; i--) {
                 const b = enemyBullets[i];
                 const dx = b.x-player.x, dy = b.y-player.y;
@@ -831,7 +904,7 @@ canvas {
                 }
             }
         }
-        if (player.invincible <= 0) {
+        if (player.invincible <= 0 && !invincibilityEnabled) {
             for (const e of enemies) {
                 if (!e.alive) continue;
                 const dx = e.x-player.x, dy = (e.y+Math.sin(e.bobPhase)*2)-player.y;
@@ -885,6 +958,7 @@ canvas {
         score = 0; lives = 3; wave = 1;
         player.x = W/2; player.y = H-60;
         player.invincible = 60;
+        oneFingerTarget.x = W/2; oneFingerTarget.y = H-60;
         player.powerLevel = 0; player.shootRate = 12;
         bullets = []; enemyBullets = []; particles = []; powerups = [];
         initStars(); spawnWave();
@@ -956,11 +1030,16 @@ canvas {
             ctx.font = '48px Courier New, monospace';
             ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
             ctx.shadowColor = '#ff0'; ctx.shadowBlur = 20;
-            ctx.fillStyle = '#ff0'; ctx.fillText('PAUSED', W/2, H/2);
+            ctx.fillStyle = '#ff0'; ctx.fillText('PAUSED', W/2, H/2 - 20);
             ctx.shadowBlur = 0;
-            ctx.font = '16px Courier New, monospace';
+            ctx.font = '14px Courier New, monospace';
             ctx.fillStyle = '#ff08';
-            ctx.fillText('Tap ⏸ or P', W/2, H/2+40);
+            ctx.fillText('Tap ⏸ or P to resume', W/2, H/2 + 18);
+            ctx.font = '11px Courier New, monospace';
+            ctx.fillStyle = '#0ff6';
+            ctx.fillText('── SETTINGS ──', W/2, H/2 + 60);
+            drawPauseToggle('INVINCIBLE', invincibilityEnabled, H/2 + 95);
+            drawPauseToggle('ONE FINGER MODE', oneFingerMode, H/2 + 138);
         } else if (gameState === STATE.GAME_OVER) {
             drawTronBorder(); drawPowerups(); drawBullets();
             drawEnemies(); updateParticles(); drawParticles();
@@ -985,6 +1064,52 @@ canvas {
             if (gameState === STATE.MENU || gameState === STATE.GAME_OVER) startGame();
          }
      });
+
+    // === PAUSE TOGGLES + ONE-FINGER TRACKING ===
+    function handlePauseToggle(clientX, clientY) {
+        const { x, y } = clientToCanvas(clientX, clientY);
+        const bw = 240, bh = 30;
+        if (Math.abs(x - W / 2) < bw / 2 && Math.abs(y - (H / 2 + 95)) < bh / 2) {
+            invincibilityEnabled = !invincibilityEnabled;
+            return true;
+        }
+        if (Math.abs(x - W / 2) < bw / 2 && Math.abs(y - (H / 2 + 138)) < bh / 2) {
+            oneFingerMode = !oneFingerMode;
+            updateTouchControlsVisibility();
+            return true;
+        }
+        return false;
+    }
+
+    function setOneFingerTarget(clientX, clientY) {
+        const { x, y } = clientToCanvas(clientX, clientY);
+        oneFingerTarget.x = Math.max(20, Math.min(W - 20, x));
+        oneFingerTarget.y = Math.max(80, Math.min(H - 30, y));
+    }
+
+    canvas.addEventListener('click', e => {
+        if (gameState === STATE.PAUSED) handlePauseToggle(e.clientX, e.clientY);
+        else if (oneFingerMode && gameState === STATE.PLAYING) setOneFingerTarget(e.clientX, e.clientY);
+    });
+
+    canvas.addEventListener('mousemove', e => {
+        if (oneFingerMode && gameState === STATE.PLAYING) setOneFingerTarget(e.clientX, e.clientY);
+    });
+
+    canvas.addEventListener('touchstart', e => {
+        if (gameState === STATE.PAUSED) {
+            handlePauseToggle(e.touches[0].clientX, e.touches[0].clientY);
+        } else if (oneFingerMode && gameState === STATE.PLAYING) {
+            setOneFingerTarget(e.touches[0].clientX, e.touches[0].clientY);
+        }
+    }, { passive: true });
+
+    canvas.addEventListener('touchmove', e => {
+        if (oneFingerMode && gameState === STATE.PLAYING) {
+            e.preventDefault();
+            setOneFingerTarget(e.touches[0].clientX, e.touches[0].clientY);
+        }
+    }, { passive: false });
 
        // === SERVICE WORKER REGISTRATION ===
     if ('serviceWorker' in navigator) {
