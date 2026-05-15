@@ -355,7 +355,8 @@ canvas {
     }
 
     function updateTouchControlsVisibility() {
-        document.getElementById('touchControls').style.display = oneFingerMode ? 'none' : '';
+        document.getElementById('joystickZone').style.display = oneFingerMode ? 'none' : '';
+        document.getElementById('fireBtn').style.display = oneFingerMode ? 'none' : '';
     }
 
     function drawPauseToggle(label, enabled, cy) {
@@ -1030,16 +1031,25 @@ canvas {
             ctx.font = '48px Courier New, monospace';
             ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
             ctx.shadowColor = '#ff0'; ctx.shadowBlur = 20;
-            ctx.fillStyle = '#ff0'; ctx.fillText('PAUSED', W/2, H/2 - 20);
+            ctx.fillStyle = '#ff0'; ctx.fillText('PAUSED', W/2, H/2 - 55);
             ctx.shadowBlur = 0;
-            ctx.font = '14px Courier New, monospace';
-            ctx.fillStyle = '#ff08';
-            ctx.fillText('Tap ⏸ or P to resume', W/2, H/2 + 18);
             ctx.font = '11px Courier New, monospace';
             ctx.fillStyle = '#0ff6';
-            ctx.fillText('── SETTINGS ──', W/2, H/2 + 60);
-            drawPauseToggle('INVINCIBLE', invincibilityEnabled, H/2 + 95);
-            drawPauseToggle('ONE FINGER MODE', oneFingerMode, H/2 + 138);
+            ctx.fillText('── SETTINGS ──', W/2, H/2 + 2);
+            drawPauseToggle('INVINCIBLE', invincibilityEnabled, H/2 + 42);
+            drawPauseToggle('ONE FINGER MODE', oneFingerMode, H/2 + 85);
+            const ry = H/2 + 148;
+            ctx.globalAlpha = 0.2;
+            ctx.fillStyle = '#0ff';
+            ctx.fillRect(W/2 - 90, ry - 20, 180, 40);
+            ctx.globalAlpha = 1;
+            ctx.strokeStyle = '#0ff'; ctx.shadowColor = '#0ff'; ctx.shadowBlur = 10;
+            ctx.lineWidth = 1.5;
+            ctx.strokeRect(W/2 - 90, ry - 20, 180, 40);
+            ctx.font = '16px Courier New, monospace';
+            ctx.fillStyle = '#0ff';
+            ctx.fillText('▶  RESUME', W/2, ry);
+            ctx.shadowBlur = 0;
         } else if (gameState === STATE.GAME_OVER) {
             drawTronBorder(); drawPowerups(); drawBullets();
             drawEnemies(); updateParticles(); drawParticles();
@@ -1069,13 +1079,17 @@ canvas {
     function handlePauseToggle(clientX, clientY) {
         const { x, y } = clientToCanvas(clientX, clientY);
         const bw = 240, bh = 30;
-        if (Math.abs(x - W / 2) < bw / 2 && Math.abs(y - (H / 2 + 95)) < bh / 2) {
+        if (Math.abs(x - W / 2) < bw / 2 && Math.abs(y - (H / 2 + 42)) < bh / 2) {
             invincibilityEnabled = !invincibilityEnabled;
             return true;
         }
-        if (Math.abs(x - W / 2) < bw / 2 && Math.abs(y - (H / 2 + 138)) < bh / 2) {
+        if (Math.abs(x - W / 2) < bw / 2 && Math.abs(y - (H / 2 + 85)) < bh / 2) {
             oneFingerMode = !oneFingerMode;
             updateTouchControlsVisibility();
+            return true;
+        }
+        if (Math.abs(x - W / 2) < 90 && Math.abs(y - (H / 2 + 148)) < 20) {
+            gameState = STATE.PLAYING;
             return true;
         }
         return false;
@@ -1087,29 +1101,19 @@ canvas {
         oneFingerTarget.y = Math.max(80, Math.min(H - 30, y));
     }
 
-    canvas.addEventListener('click', e => {
-        if (gameState === STATE.PAUSED) handlePauseToggle(e.clientX, e.clientY);
-        else if (oneFingerMode && gameState === STATE.PLAYING) setOneFingerTarget(e.clientX, e.clientY);
-    });
-
-    canvas.addEventListener('mousemove', e => {
-        if (oneFingerMode && gameState === STATE.PLAYING) setOneFingerTarget(e.clientX, e.clientY);
-    });
-
-    canvas.addEventListener('touchstart', e => {
+    canvas.addEventListener('pointerdown', e => {
         if (gameState === STATE.PAUSED) {
-            handlePauseToggle(e.touches[0].clientX, e.touches[0].clientY);
+            handlePauseToggle(e.clientX, e.clientY);
         } else if (oneFingerMode && gameState === STATE.PLAYING) {
-            setOneFingerTarget(e.touches[0].clientX, e.touches[0].clientY);
+            setOneFingerTarget(e.clientX, e.clientY);
         }
-    }, { passive: true });
+    });
 
-    canvas.addEventListener('touchmove', e => {
+    canvas.addEventListener('pointermove', e => {
         if (oneFingerMode && gameState === STATE.PLAYING) {
-            e.preventDefault();
-            setOneFingerTarget(e.touches[0].clientX, e.touches[0].clientY);
+            setOneFingerTarget(e.clientX, e.clientY);
         }
-    }, { passive: false });
+    });
 
        // === SERVICE WORKER REGISTRATION ===
     if ('serviceWorker' in navigator) {
